@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import asdict
@@ -66,6 +67,30 @@ def parse_xml(data: bytes, *, source: str, platform: str) -> list[Release]:
         rec = _element_to_release(elem, source=source, platform=platform)
         if rec is not None:
             out.append(rec)
+    return out
+
+
+def _parse_tabular(text: str | bytes, *, source: str, platform: str) -> list[Release]:
+    """Parse a `CODE = NAME` tabular release list (e.g. gametdb dstdb.txt).
+
+    Skips the leading `TITLES = ...` header line and blank lines.
+    """
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", errors="replace")
+    out: list[Release] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("TITLES"):
+            continue
+        code, sep, name = line.partition("=")
+        if not sep:
+            continue
+        code = code.strip()
+        name = name.strip()
+        if not code:
+            continue
+        out.append(Release(serial=code, platform=platform, source=source, name=name or None))
+    print(f"parsed {source}: {len(out)} entries (tabular)", file=sys.stderr)
     return out
 
 
@@ -149,7 +174,12 @@ def fetch_source(
         raise FetchError(f"source {source.name!r} is not fetchable")
     fn = fetch if fetch is not None else fetch_url
     data = fn(source.url)
-    releases = parse_xml(data, source=source.name, platform=source.platform)
+    text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
+    first_line = text.lstrip().split("\n", 1)[0].strip()
+    if first_line.startswith("TITLES"):
+        releases = _parse_tabular(text, source=source.name, platform=source.platform)
+    else:
+        releases = parse_xml(data, source=source.name, platform=source.platform)
     return write_releases(conn, releases)
 
 

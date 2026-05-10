@@ -1,5 +1,15 @@
 from db_game_builder.db import open_db
-from db_game_builder.fetcher import parse_xml, write_releases
+from db_game_builder.fetcher import _parse_tabular, parse_xml, write_releases
+
+
+SAMPLE_GAMETDB_DS = """\
+TITLES = https://www.gametdb.com (type: DS language: ORIG version: 20260510121418)
+A22E = WarioWare: Touched! (Demo)
+A2DE = New Super Mario Bros.
+A2DJ = New スーパーマリオブラザーズ
+
+BADLINE_NO_EQUALS
+"""
 
 
 SAMPLE_NSWDB = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -63,6 +73,21 @@ def test_write_releases_upserts_by_serial_and_source(tmp_path):
         write_releases(conn, rows)
         count = conn.execute("SELECT COUNT(*) FROM raw_releases").fetchone()[0]
         assert count == 2
+
+
+def test_parse_tabular_extracts_codes_and_names():
+    rows = _parse_tabular(SAMPLE_GAMETDB_DS, source="gametdb-ds", platform="ds")
+    assert len(rows) == 3
+    assert rows[0].serial == "A22E"
+    assert rows[0].name == "WarioWare: Touched! (Demo)"
+    assert rows[0].platform == "ds"
+    assert rows[0].source == "gametdb-ds"
+    assert rows[0].publisher is None
+    assert rows[0].region is None
+    assert rows[1].serial == "A2DE"
+    assert rows[1].name == "New Super Mario Bros."
+    assert rows[2].serial == "A2DJ"
+    assert rows[2].name == "New スーパーマリオブラザーズ"
 
 
 def test_write_releases_keeps_separate_rows_per_source(tmp_path):

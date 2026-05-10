@@ -11,6 +11,11 @@ url = "https://3dsdb.com/xml.php"
 platform = "n3ds"
 default_priority = 50
 
+[sources.gametdb-ds]
+url = "https://www.gametdb.com/dstdb.txt?LANG=ORIG"
+platform = "ds"
+default_priority = 50
+
 [sources.manual]
 default_priority = 0
 
